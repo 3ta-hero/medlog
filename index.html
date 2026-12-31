@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MedLog - お薬手帳</title>
+
+  <!-- PWA Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MedLog" />
+
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --accent-soft: rgba(13, 148, 136, 0.10);
+      --danger: #e11d48;
+      --success: #059669;
+      --radius: 14px;
+      --nav-height: 68px;
+      --sidebar-width: 240px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    .sidebar {
+      display: none;
+    }
+
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px);
+      width: 100%;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .content {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Mobile Bottom Nav (2 tabs) */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 8px 4px;
+      transition: color 0.15s;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    /* Desktop Sidebar */
+    @media (min-width: 768px) {
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        width: var(--sidebar-width);
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        padding: 24px 16px;
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        flex-shrink: 0;
+      }
+
+      .sidebar .brand {
+        padding: 0 10px 24px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 16px;
+      }
+
+      .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .sidebar-btn {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: left;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .sidebar-btn svg {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .sidebar-btn:hover {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+
+      .sidebar-btn.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .bottom-nav {
+        display: none;
+      }
+
+      .main-wrap {
+        padding-bottom: 32px;
+      }
+
+      .topbar .brand {
+        display: none;
+      }
+
+      .content {
+        padding: 24px 32px;
+      }
+    }
+
+    /* Common UI */
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      min-width: 0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, opacity 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    .btn-danger {
+      background: rgba(225, 29, 72, 0.08);
+      color: var(--danger);
+      border: 1px solid rgba(225, 29, 72, 0.28);
+    }
+
+    .btn-icon {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      width: 100%;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    /* Banner */
+    .setup-banner {
+      background: var(--accent-soft);
+      border: 1px solid rgba(13, 148, 136, 0.35);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    /* Capture / Upload */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      background: var(--surface);
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .capture-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .queue-wrap {
+      margin-top: 16px;
+      text-align: left;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .queue-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .queue-item {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .queue-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .queue-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.75);
+      color: #ffffff;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .meta-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .meta-grid-3 {
+        grid-template-columns: 1fr 1.3fr 1.3fr;
+      }
+    }
+
+    .meta-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .meta-grid-4 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .meta-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .meta-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .med-block {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: var(--bg);
+    }
+
+    .med-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .review-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .count-display {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* History Table (PC) & Cards (Mobile) */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .filter-bar {
+        grid-template-columns: 2fr 1fr 1fr;
+      }
+    }
+
+    .filter-bar-sub {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .filter-bar-sub {
+        grid-template-columns: 1fr 1fr;
+      }
+      .filter-bar-sub button {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .tx-table-wrap {
+      display: none;
+      overflow-x: auto;
+    }
+
+    .tx-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 768px) {
+      .tx-table-wrap {
+        display: block;
+      }
+      .tx-cards {
+        display: none;
+      }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th {
+      text-align: left;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: rgba(15, 23, 42, 0.025);
+    }
+
+    .num-col {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .tx-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .tx-card-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tx-card-title {
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    .tx-card-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tx-card-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .tx-card-side {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-summary {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 0 2px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Loading & Toast */
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid rgba(15, 23, 42, 0.12);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 60;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      transform: translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: #be123c;
+    }
+
+    .toast.success {
+      border-color: var(--success);
+      color: #047857;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>MedLog</span>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="sidebar-btn active" data-view="scan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          スキャン / 入力
+        </button>
+        <button class="sidebar-btn" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          履歴
+        </button>
+      </nav>
+      <button class="sidebar-btn" id="openSettingsDesktop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        API設定
+      </button>
+    </aside>
+
+    <div class="main-wrap">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>MedLog</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
+          <select id="sheetSelector" class="hidden" style="width:auto;padding:7px 10px;font-size:13px;"></select>
+          <button class="btn btn-secondary btn-icon" id="openSettingsMobile">設定</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="setupBanner" class="setup-banner hidden">
+          <span>GASウェブアプリURLが未設定です。設定画面からURL（と設定した場合はパスコード）を入力してください。</span>
+          <button class="btn btn-primary btn-icon" id="bannerSettingsBtn">設定を開く</button>
+        </div>
+
+        <!-- VIEW 1（左）: スキャン / 入力 -->
+        <section id="view-scan" class="view active">
+          <div class="tabs">
+            <button class="tab-btn active" data-scan-tab="ai">説明書AI解析</button>
+            <button class="tab-btn" data-scan-tab="manual">手動入力</button>
+          </div>
+
+          <!-- AI OCR Panel -->
+          <div id="panel-ai">
+            <div class="dropzone" id="dropzone">
+              <div style="font-size:15px;font-weight:700;margin-bottom:6px;">薬の説明書を撮影または複数選択・ドロップ</div>
+              <div style="font-size:12px;color:var(--text-muted);">説明書が複数ページある場合もまとめて1回のAPI通信で解析できます</div>
+
+              <div class="capture-actions">
+                <label class="btn btn-primary" style="margin:0;cursor:pointer;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  カメラで撮影・追加
+                  <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="btn btn-secondary" style="margin:0;cursor:pointer;">
+                  アルバム / ファイル複数選択
+                  <input type="file" id="fileInput" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+
+              <div id="queueWrap" class="queue-wrap hidden">
+                <div class="queue-header">
+                  <span id="queueCountLabel">待機中の画像: 0枚</span>
+                  <button type="button" class="btn btn-secondary btn-icon" id="clearQueueBtn">すべてクリア</button>
+                </div>
+                <div class="queue-grid" id="queueGrid"></div>
+                <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                  <button type="button" class="btn btn-primary" id="analyzeBatchBtn">まとめてAI解析する（API 1回）</button>
+                </div>
+              </div>
+
+              <div id="analyzingBox" class="hidden" style="margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;">
+                <span class="spinner"></span>
+                <span style="font-size:14px;color:var(--text-muted);">Gemini AIが説明書を解析中...</span>
+              </div>
+            </div>
+
+            <!-- 解析結果の確認・修正 -->
+            <div id="reviewCard" class="card hidden" style="margin-top:16px;">
+              <div class="card-title">
+                <span id="reviewTitle">解析結果の確認・修正</span>
+                <button type="button" class="btn btn-secondary btn-icon" id="addReviewMedBtn">+ お薬を追加</button>
+              </div>
+
+              <div class="meta-grid-4" style="margin-bottom:12px;">
+                <div>
+                  <label for="pvSheet">保存先シート</label>
+                  <select id="pvSheet"></select>
+                </div>
+                <div>
+                  <label for="pvDate">年月日</label>
+                  <input type="date" id="pvDate" />
+                </div>
+                <div>
+                  <label for="pvHospital">医療機関</label>
+                  <input type="text" id="pvHospital" placeholder="例: 〇〇クリニック" />
+                </div>
+                <div>
+                  <label for="pvSymptom">症状・診断名</label>
+                  <input type="text" id="pvSymptom" placeholder="例: 鼻炎、副鼻腔炎" />
+                </div>
+              </div>
+
+              <div id="reviewMedsContainer"></div>
+
+              <div class="review-footer">
+                <div>
+                  <span style="font-size:12px;color:var(--text-muted);display:block;">登録品目数（シート末尾へ追記）</span>
+                  <span class="count-display" id="reviewCount">0品目</span>
+                </div>
+                <div style="display:flex;gap:10px;">
+                  <button type="button" class="btn btn-secondary" id="cancelReviewBtn">クリア</button>
+                  <button type="button" class="btn btn-primary" id="saveReviewBtn">すべて登録する</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Entry Panel -->
+          <div id="panel-manual" class="card hidden">
+            <div class="card-title">手動でお薬を登録</div>
+            <form id="manualForm" class="form-stack">
+              <div class="meta-grid-4">
+                <div>
+                  <label for="manualSheet">名前（保存先）</label>
+                  <select id="manualSheet"></select>
+                </div>
+                <div>
+                  <label for="manualDate">年月日</label>
+                  <input type="date" id="manualDate" required />
+                </div>
+                <div>
+                  <label for="manualHospital">医療機関</label>
+                  <input type="text" id="manualHospital" placeholder="例: 〇〇クリニック" />
+                </div>
+                <div>
+                  <label for="manualSymptom">症状・診断名</label>
+                  <input type="text" id="manualSymptom" placeholder="例: 鼻炎" />
+                </div>
+              </div>
+              <div>
+                <label for="manualName">薬品名</label>
+                <input type="text" id="manualName" placeholder="例: ロキソニン錠" required />
+              </div>
+              <div class="meta-grid-4">
+                <div>
+                  <label for="manualMg">mg</label>
+                  <input type="text" id="manualMg" placeholder="例: 60" />
+                </div>
+                <div>
+                  <label for="manualPerDose">錠/回</label>
+                  <input type="text" id="manualPerDose" placeholder="例: 1" />
+                </div>
+                <div>
+                  <label for="manualPerDay">/d</label>
+                  <input type="text" id="manualPerDay" placeholder="例: 3 / 頓服" />
+                </div>
+                <div>
+                  <label for="manualDays">日分</label>
+                  <input type="text" id="manualDays" placeholder="例: 7" />
+                </div>
+              </div>
+              <div>
+                <label for="manualNote">備考</label>
+                <input type="text" id="manualNote" placeholder="例: 食後、点眼薬 など" />
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                <button type="submit" class="btn btn-primary" id="saveManualBtn">お薬を登録する</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 2（右）: 履歴 -->
+        <section id="view-history" class="view">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="filter-bar">
+              <input type="search" id="searchQuery" placeholder="名前・薬品名・医療機関・症状・備考で検索..." />
+              <select id="filterSheet">
+                <option value="__all__">すべての名前</option>
+              </select>
+              <select id="filterHospital">
+                <option value="">すべての医療機関</option>
+              </select>
+            </div>
+            <div class="filter-bar-sub">
+              <select id="filterPeriod">
+                <option value="all">全期間</option>
+                <option value="30d">直近30日</option>
+                <option value="90d">直近3ヶ月</option>
+                <option value="365d">直近1年</option>
+              </select>
+              <select id="sortOrder">
+                <option value="date_desc">日付の新しい順</option>
+                <option value="date_asc">日付の古い順</option>
+                <option value="name_asc">名前順</option>
+              </select>
+              <button class="btn btn-secondary" id="refreshBtn">再読み込み</button>
+            </div>
+          </div>
+
+          <div class="history-summary" id="historySummary"></div>
+
+          <div class="card tx-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>年月日</th>
+                  <th>名前</th>
+                  <th>医療機関</th>
+                  <th>症状</th>
+                  <th>薬品名</th>
+                  <th class="num-col">mg</th>
+                  <th class="num-col">錠/回</th>
+                  <th class="num-col">/d</th>
+                  <th class="num-col">日分</th>
+                  <th>備考</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="medTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="tx-cards" id="medCards"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Nav (2 tabs: 左=スキャン, 右=履歴) -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-view="scan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        スキャン
+      </button>
+      <button class="nav-btn" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        履歴
+      </button>
+    </nav>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>API接続設定</h3>
+        <button class="btn btn-secondary btn-icon" id="closeSettingsBtn">閉じる</button>
+      </div>
+      <div class="form-stack">
+        <div>
+          <label for="cfgGasUrl">GAS ウェブアプリ URL</label>
+          <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div>
+          <label for="cfgPasscode">パスコード（GAS側で APP_PASSCODE を設定した場合のみ）</label>
+          <input type="password" id="cfgPasscode" placeholder="未設定なら空欄" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin:4px 0 0;cursor:pointer;font-weight:600;color:var(--text);">
+          <input type="checkbox" id="cfgAutoSheet" style="width:auto;margin:0;" />
+          <span>説明書の名前から保存先シートを自動で振り分ける</span>
+        </label>
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
+          <label for="newSheetName">新しい名前（シート）を登録</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="newSheetName" placeholder="例: 太郎" />
+            <button type="button" class="btn btn-secondary btn-icon" id="addSheetBtn" style="white-space:nowrap;">追加</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="saveSettingsBtn">保存して接続</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Row Modal -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>お薬の編集</h3>
+        <button class="btn btn-secondary btn-icon" id="closeEditBtn">閉じる</button>
+      </div>
+      <form id="editForm" class="form-stack">
+        <input type="hidden" id="editSheet" />
+        <input type="hidden" id="editRowNumber" />
+        <input type="hidden" id="editGroupStart" />
+        <div class="meta-grid-2">
+          <div>
+            <label for="editDate">年月日</label>
+            <input type="date" id="editDate" />
+          </div>
+          <div>
+            <label for="editHospital">医療機関</label>
+            <input type="text" id="editHospital" />
+          </div>
+        </div>
+        <div>
+          <label for="editSymptom">症状・診断名</label>
+          <input type="text" id="editSymptom" />
+        </div>
+        <div>
+          <label for="editName">薬品名</label>
+          <input type="text" id="editName" required />
+        </div>
+        <div class="meta-grid-4">
+          <div>
+            <label for="editMg">mg</label>
+            <input type="text" id="editMg" />
+          </div>
+          <div>
+            <label for="editPerDose">錠/回</label>
+            <input type="text" id="editPerDose" />
+          </div>
+          <div>
+            <label for="editPerDay">/d</label>
+            <input type="text" id="editPerDay" />
+          </div>
+          <div>
+            <label for="editDays">日分</label>
+            <input type="text" id="editDays" />
+          </div>
+        </div>
+        <div>
+          <label for="editNote">備考</label>
+          <textarea id="editNote"></textarea>
+        </div>
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button type="button" class="btn btn-danger" id="deleteMedBtn">削除</button>
+          <button type="submit" class="btn btn-primary" id="updateMedBtn">更新する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LS_URL = 'medlog_gas_url';
+    const LS_PASS = 'medlog_passcode';
+    const LS_SHEET = 'medlog_sheet';
+    const LS_AUTO_SHEET = 'medlog_auto_sheet';
+    const LS_CACHE = 'medlog_cache_v2';
+
+    const state = {
+      gasUrl: localStorage.getItem(LS_URL) || '',
+      passcode: localStorage.getItem(LS_PASS) || '',
+      autoSheet: localStorage.getItem(LS_AUTO_SHEET) !== 'false',
+      currentSheet: localStorage.getItem(LS_SHEET) || '__all__',
+      defaultSheet: '',
+      sheets: [],
+      records: [],
+      queuedImages: [],
+      reviewMeds: []
+    };
+
+    const toastEl = document.getElementById('toast');
+    const setupBanner = document.getElementById('setupBanner');
+    const sheetSelector = document.getElementById('sheetSelector');
+
+    (function init() {
+      document.getElementById('manualDate').value = new Date().toISOString().slice(0, 10);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(LS_CACHE) || 'null');
+        if (cached) {
+          state.records = cached.records || [];
+          state.sheets = cached.sheets || [];
+          if (!state.currentSheet && cached.sheet) state.currentSheet = cached.sheet;
+        }
+      } catch (_) {}
+
+      bindNavigation();
+      bindSettings();
+      bindScan();
+      bindManual();
+      bindHistory();
+      checkConfigBanner();
+      renderSheetSelector();
+      renderHospitalFilter();
+      renderHistory();
+
+      if (state.gasUrl) {
+        loadData();
+      }
+    })();
+
+    function showToast(msg, type = '') {
+      toastEl.textContent = msg;
+      toastEl.className = 'toast show ' + type;
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => {
+        toastEl.className = 'toast';
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function checkConfigBanner() {
+      setupBanner.classList.toggle('hidden', Boolean(state.gasUrl));
+    }
+
+    async function apiGet(action, extraParams = {}) {
+      if (!state.gasUrl) throw new Error('GASウェブアプリURLが設定されていません。');
+      const urlObj = new URL(state.gasUrl);
+      urlObj.searchParams.set('action', action);
+      if (state.passcode) urlObj.searchParams.set('passcode', state.passcode);
+      Object.entries(extraParams).forEach(([k, v]) => {
+        if (v) urlObj.searchParams.set(k, v);
+      });
+      const res = await fetch(urlObj.toString());
+      if (!res.ok) throw new Error('通信エラー: HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'APIエラーが発生しました');
+      return data;
+    }
+
+    async function apiPost(payload) {
+      if (!state.gasUrl) throw new Error('GASウェブアプリURLが設定されていません。');
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          ...payload,
+          sheet: state.currentSheet || undefined,
+          passcode: state.passcode
+        })
+      });
+      if (!res.ok) throw new Error('通信エラー: HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'APIエラーが発生しました');
+      return data;
+    }
+
+    async function loadData() {
+      try {
+        const data = await apiGet('list', { sheet: state.currentSheet });
+        state.sheets = data.sheets || [];
+        state.defaultSheet = data.defaultSheet || state.sheets[0] || '';
+        state.currentSheet = data.sheet || state.currentSheet;
+        state.records = data.records || [];
+        localStorage.setItem(LS_SHEET, state.currentSheet);
+        localStorage.setItem(LS_CACHE, JSON.stringify({
+          sheet: state.currentSheet,
+          sheets: state.sheets,
+          records: state.records
+        }));
+        renderSheetSelector();
+        renderHospitalFilter();
+        renderHistory();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderSheetSelector() {
+      const list = state.sheets.length > 0 ? state.sheets : (state.defaultSheet ? [state.defaultSheet] : []);
+      const defaultPick = (state.currentSheet && state.currentSheet !== '__all__' && list.includes(state.currentSheet))
+        ? state.currentSheet
+        : (state.defaultSheet || list[0] || '');
+
+      const pvSheet = document.getElementById('pvSheet');
+      if (pvSheet) {
+        pvSheet.innerHTML = list.map(name =>
+          `<option value="${escapeHtml(name)}" ${name === defaultPick ? 'selected' : ''}>${escapeHtml(name)}</option>`
+        ).join('');
+      }
+
+      const manualSheet = document.getElementById('manualSheet');
+      if (manualSheet) {
+        const prev = manualSheet.value;
+        manualSheet.innerHTML = list.map(name =>
+          `<option value="${escapeHtml(name)}" ${name === (list.includes(prev) ? prev : defaultPick) ? 'selected' : ''}>${escapeHtml(name)}</option>`
+        ).join('');
+      }
+
+      const filterSheet = document.getElementById('filterSheet');
+      if (filterSheet) {
+        filterSheet.innerHTML =
+          '<option value="__all__">すべての名前</option>' +
+          list.map(name => `<option value="${escapeHtml(name)}" ${name === state.currentSheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+        filterSheet.value = (state.currentSheet === '__all__' || list.includes(state.currentSheet)) ? state.currentSheet : '__all__';
+      }
+
+      if (list.length <= 1) {
+        sheetSelector.classList.add('hidden');
+        return;
+      }
+      sheetSelector.classList.remove('hidden');
+      sheetSelector.innerHTML =
+        '<option value="__all__">すべて</option>' +
+        list.map(name => `<option value="${escapeHtml(name)}" ${name === state.currentSheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+      sheetSelector.value = (state.currentSheet === '__all__' || list.includes(state.currentSheet)) ? state.currentSheet : '__all__';
+    }
+
+    function renderHospitalFilter() {
+      const sel = document.getElementById('filterHospital');
+      const prev = sel.value;
+      const hospitals = [...new Set(state.records.map(r => r.hospital).filter(Boolean))];
+      sel.innerHTML = '<option value="">すべての医療機関</option>' +
+        hospitals.map(h => `<option value="${escapeHtml(h)}" ${h === prev ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('');
+    }
+
+    /* Navigation */
+    function switchView(viewName) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + viewName).classList.add('active');
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === viewName);
+      });
+    }
+
+    function bindNavigation() {
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      document.querySelectorAll('[data-scan-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-scan-tab]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.dataset.scanTab;
+          document.getElementById('panel-ai').classList.toggle('hidden', target !== 'ai');
+          document.getElementById('panel-manual').classList.toggle('hidden', target !== 'manual');
+        });
+      });
+
+      sheetSelector.addEventListener('change', () => {
+        state.currentSheet = sheetSelector.value;
+        localStorage.setItem(LS_SHEET, state.currentSheet);
+        if (state.gasUrl) loadData();
+      });
+    }
+
+    /* Settings */
+    function bindSettings() {
+      const modal = document.getElementById('settingsModal');
+      const open = () => {
+        document.getElementById('cfgGasUrl').value = state.gasUrl;
+        document.getElementById('cfgPasscode').value = state.passcode;
+        document.getElementById('cfgAutoSheet').checked = state.autoSheet;
+        modal.classList.add('open');
+      };
+      document.getElementById('openSettingsDesktop').addEventListener('click', open);
+      document.getElementById('openSettingsMobile').addEventListener('click', open);
+      document.getElementById('bannerSettingsBtn').addEventListener('click', open);
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => modal.classList.remove('open'));
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.gasUrl = document.getElementById('cfgGasUrl').value.trim();
+        state.passcode = document.getElementById('cfgPasscode').value;
+        state.autoSheet = document.getElementById('cfgAutoSheet').checked;
+        localStorage.setItem(LS_URL, state.gasUrl);
+        localStorage.setItem(LS_PASS, state.passcode);
+        localStorage.setItem(LS_AUTO_SHEET, String(state.autoSheet));
+        modal.classList.remove('open');
+        checkConfigBanner();
+        if (state.gasUrl) {
+          showToast('設定を保存しました', 'success');
+          loadData();
+        }
+      });
+
+      document.getElementById('addSheetBtn').addEventListener('click', async () => {
+        const input = document.getElementById('newSheetName');
+        const name = input.value.trim();
+        if (!name) return showToast('名前を入力してください', 'error');
+        const btn = document.getElementById('addSheetBtn');
+        btn.disabled = true;
+        try {
+          const res = await apiPost({ action: 'createSheet', sheetName: name });
+          state.sheets = res.sheets || state.sheets;
+          state.currentSheet = res.sheet || name;
+          localStorage.setItem(LS_SHEET, state.currentSheet);
+          input.value = '';
+          renderSheetSelector();
+          showToast(`「${name}」を追加しました`, 'success');
+          await loadData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    /* Scan / Image Compression & AI Analysis */
+    function bindScan() {
+      const dropzone = document.getElementById('dropzone');
+      const cameraInput = document.getElementById('cameraInput');
+      const fileInput = document.getElementById('fileInput');
+
+      const onFiles = async (fileList) => {
+        const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+        for (const file of files) {
+          try {
+            const compressed = await compressImage(file, 1600, 0.8);
+            state.queuedImages.push(compressed);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        cameraInput.value = '';
+        fileInput.value = '';
+        renderQueue();
+      };
+
+      cameraInput.addEventListener('change', e => onFiles(e.target.files));
+      fileInput.addEventListener('change', e => onFiles(e.target.files));
+
+      dropzone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        onFiles(e.dataTransfer.files);
+      });
+
+      document.getElementById('clearQueueBtn').addEventListener('click', () => {
+        state.queuedImages = [];
+        renderQueue();
+      });
+
+      document.getElementById('analyzeBatchBtn').addEventListener('click', analyzeQueuedImages);
+
+      document.getElementById('addReviewMedBtn').addEventListener('click', () => {
+        state.reviewMeds.push(createEmptyMed());
+        renderReviewMeds();
+      });
+
+      document.getElementById('cancelReviewBtn').addEventListener('click', () => {
+        state.reviewMeds = [];
+        document.getElementById('reviewCard').classList.add('hidden');
+      });
+
+      document.getElementById('saveReviewBtn').addEventListener('click', async () => {
+        const valid = state.reviewMeds.filter(m => (m.medicineName || '').trim() !== '');
+        if (valid.length === 0) {
+          showToast('薬品名を1件以上入力してください', 'error');
+          return;
+        }
+        const btn = document.getElementById('saveReviewBtn');
+        btn.disabled = true;
+        try {
+          const targetSheet = (document.getElementById('pvSheet')?.value || state.currentSheet || '').trim();
+          const res = await apiPost({
+            action: 'save',
+            sheet: targetSheet || undefined,
+            date: document.getElementById('pvDate').value,
+            hospital: document.getElementById('pvHospital').value.trim(),
+            symptom: document.getElementById('pvSymptom').value.trim(),
+            medicines: valid
+          });
+          if (res.sheet) {
+            state.currentSheet = res.sheet;
+            localStorage.setItem(LS_SHEET, state.currentSheet);
+          }
+          showToast(`${res.savedCount}品目をシート「${res.sheet}」に追記しました`, 'success');
+          state.reviewMeds = [];
+          state.queuedImages = [];
+          renderQueue();
+          document.getElementById('reviewCard').classList.add('hidden');
+          await loadData();
+          switchView('history');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function createEmptyMed() {
+      return {
+        medicineName: '',
+        mg: '',
+        perDose: '',
+        perDay: '',
+        days: '',
+        note: ''
+      };
+    }
+
+    function renderQueue() {
+      const wrap = document.getElementById('queueWrap');
+      const grid = document.getElementById('queueGrid');
+      const countLabel = document.getElementById('queueCountLabel');
+      const analyzeBtn = document.getElementById('analyzeBatchBtn');
+
+      if (state.queuedImages.length === 0) {
+        wrap.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      countLabel.textContent = `待機中の画像: ${state.queuedImages.length}枚`;
+      analyzeBtn.textContent = `${state.queuedImages.length}枚をまとめてAI解析する（API 1回）`;
+      grid.innerHTML = '';
+
+      state.queuedImages.forEach((img, idx) => {
+        const item = document.createElement('div');
+        item.className = 'queue-item';
+        item.innerHTML = `
+          <img src="${img.dataUrl}" alt="待機画像 ${idx + 1}" />
+          <button type="button" class="queue-remove" title="削除">×</button>
+        `;
+        item.querySelector('.queue-remove').addEventListener('click', () => {
+          state.queuedImages.splice(idx, 1);
+          renderQueue();
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    async function analyzeQueuedImages() {
+      if (state.queuedImages.length === 0) return;
+      const analyzingBox = document.getElementById('analyzingBox');
+      const btn = document.getElementById('analyzeBatchBtn');
+      analyzingBox.classList.remove('hidden');
+      btn.disabled = true;
+
+      try {
+        const res = await apiPost({
+          action: 'analyze',
+          images: state.queuedImages.map(img => ({
+            mimeType: img.mimeType,
+            data: img.base64
+          }))
+        });
+        const r = res.result || {};
+        const pvSheet = document.getElementById('pvSheet');
+        if (pvSheet) {
+          if (state.autoSheet && r.targetSheet && state.sheets.includes(r.targetSheet)) {
+            pvSheet.value = r.targetSheet;
+          } else if (state.currentSheet) {
+            pvSheet.value = state.currentSheet;
+          }
+        }
+        document.getElementById('pvDate').value = r.date || new Date().toISOString().slice(0, 10);
+        document.getElementById('pvHospital').value = r.hospital || '';
+        document.getElementById('pvSymptom').value = r.symptom || '';
+
+        state.reviewMeds = (Array.isArray(r.medicines) && r.medicines.length > 0)
+          ? r.medicines
+          : [createEmptyMed()];
+        renderReviewMeds();
+        document.getElementById('reviewCard').classList.remove('hidden');
+        const autoMsg = (state.autoSheet && r.targetSheet) ? `（保存先: ${r.targetSheet}）` : '';
+        showToast(`${state.reviewMeds.length}品目を解析しました${autoMsg}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        analyzingBox.classList.add('hidden');
+        btn.disabled = false;
+      }
+    }
+
+    function compressImage(file, maxDim = 1600, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('画像データのデコードに失敗しました'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({
+              dataUrl,
+              base64: dataUrl.split(',')[1],
+              mimeType: 'image/jpeg'
+            });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderReviewMeds() {
+      const container = document.getElementById('reviewMedsContainer');
+      container.innerHTML = '';
+      document.getElementById('reviewCount').textContent = `${state.reviewMeds.length}品目`;
+
+      state.reviewMeds.forEach((med, idx) => {
+        const block = document.createElement('div');
+        block.className = 'med-block';
+
+        const header = document.createElement('div');
+        header.className = 'med-block-header';
+        header.innerHTML = `
+          <span>お薬 #${idx + 1}</span>
+          <button type="button" class="btn btn-danger btn-icon">削除</button>
+        `;
+        header.querySelector('button').addEventListener('click', () => {
+          state.reviewMeds.splice(idx, 1);
+          renderReviewMeds();
+        });
+
+        const fields = document.createElement('div');
+        fields.className = 'form-stack';
+        fields.innerHTML = `
+          <div>
+            <label>薬品名</label>
+            <input type="text" class="rm-name" value="${escapeHtml(med.medicineName)}" placeholder="例: ロキソニン錠" />
+          </div>
+          <div class="meta-grid-4">
+            <div>
+              <label>mg</label>
+              <input type="text" class="rm-mg" value="${escapeHtml(med.mg)}" placeholder="60" />
+            </div>
+            <div>
+              <label>錠/回</label>
+              <input type="text" class="rm-dose" value="${escapeHtml(med.perDose)}" placeholder="1" />
+            </div>
+            <div>
+              <label>/d</label>
+              <input type="text" class="rm-day" value="${escapeHtml(med.perDay)}" placeholder="3" />
+            </div>
+            <div>
+              <label>日分</label>
+              <input type="text" class="rm-days" value="${escapeHtml(med.days)}" placeholder="7" />
+            </div>
+          </div>
+          <div>
+            <label>備考</label>
+            <input type="text" class="rm-note" value="${escapeHtml(med.note)}" placeholder="例: 痛み止め・食後" />
+          </div>
+        `;
+
+        fields.querySelector('.rm-name').addEventListener('input', e => med.medicineName = e.target.value);
+        fields.querySelector('.rm-mg').addEventListener('input', e => med.mg = e.target.value);
+        fields.querySelector('.rm-dose').addEventListener('input', e => med.perDose = e.target.value);
+        fields.querySelector('.rm-day').addEventListener('input', e => med.perDay = e.target.value);
+        fields.querySelector('.rm-days').addEventListener('input', e => med.days = e.target.value);
+        fields.querySelector('.rm-note').addEventListener('input', e => med.note = e.target.value);
+
+        block.append(header, fields);
+        container.appendChild(block);
+      });
+    }
+
+    /* Manual Entry */
+    function bindManual() {
+      document.getElementById('manualForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('saveManualBtn');
+        btn.disabled = true;
+        try {
+          const manualSheet = document.getElementById('manualSheet').value || state.defaultSheet;
+          await apiPost({
+            action: 'save',
+            sheet: manualSheet || undefined,
+            date: document.getElementById('manualDate').value,
+            hospital: document.getElementById('manualHospital').value.trim(),
+            symptom: document.getElementById('manualSymptom').value.trim(),
+            medicines: [{
+              medicineName: document.getElementById('manualName').value.trim(),
+              mg: document.getElementById('manualMg').value.trim(),
+              perDose: document.getElementById('manualPerDose').value.trim(),
+              perDay: document.getElementById('manualPerDay').value.trim(),
+              days: document.getElementById('manualDays').value.trim(),
+              note: document.getElementById('manualNote').value.trim()
+            }]
+          });
+          showToast('お薬を登録しました', 'success');
+          document.getElementById('manualName').value = '';
+          document.getElementById('manualMg').value = '';
+          document.getElementById('manualPerDose').value = '';
+          document.getElementById('manualPerDay').value = '';
+          document.getElementById('manualDays').value = '';
+          document.getElementById('manualNote').value = '';
+          await loadData();
+          switchView('history');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    /* History & Edit */
+    function bindHistory() {
+      document.getElementById('searchQuery').addEventListener('input', renderHistory);
+      document.getElementById('filterHospital').addEventListener('change', renderHistory);
+      document.getElementById('filterPeriod').addEventListener('change', renderHistory);
+      document.getElementById('sortOrder').addEventListener('change', renderHistory);
+      document.getElementById('filterSheet').addEventListener('change', () => {
+        state.currentSheet = document.getElementById('filterSheet').value;
+        localStorage.setItem(LS_SHEET, state.currentSheet);
+        if (state.gasUrl) loadData();
+      });
+      document.getElementById('refreshBtn').addEventListener('click', loadData);
+
+      const editModal = document.getElementById('editModal');
+      document.getElementById('closeEditBtn').addEventListener('click', () => editModal.classList.remove('open'));
+      editModal.addEventListener('click', (e) => {
+        if (e.target === editModal) editModal.classList.remove('open');
+      });
+
+      document.getElementById('editForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const isGroupStart = document.getElementById('editGroupStart').value === 'true';
+          const payload = {
+            action: 'updateRow',
+            sheet: document.getElementById('editSheet').value || undefined,
+            rowNumber: Number(document.getElementById('editRowNumber').value),
+            medicineName: document.getElementById('editName').value.trim(),
+            mg: document.getElementById('editMg').value.trim(),
+            perDose: document.getElementById('editPerDose').value.trim(),
+            perDay: document.getElementById('editPerDay').value.trim(),
+            days: document.getElementById('editDays').value.trim(),
+            note: document.getElementById('editNote').value.trim()
+          };
+          if (isGroupStart) {
+            payload.date = document.getElementById('editDate').value;
+            payload.hospital = document.getElementById('editHospital').value.trim();
+            payload.symptom = document.getElementById('editSymptom').value.trim();
+          } else {
+            const sym = document.getElementById('editSymptom').value.trim();
+            if (sym) payload.symptom = sym;
+          }
+          await apiPost(payload);
+          editModal.classList.remove('open');
+          showToast('お薬の記録を更新しました', 'success');
+          loadData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('deleteMedBtn').addEventListener('click', async () => {
+        if (!confirm('この行をスプレッドシートから削除しますか？')) return;
+        try {
+          await apiPost({
+            action: 'deleteRow',
+            sheet: document.getElementById('editSheet').value || undefined,
+            rowNumber: Number(document.getElementById('editRowNumber').value)
+          });
+          editModal.classList.remove('open');
+          showToast('削除しました', 'success');
+          loadData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    function openEditModal(rec) {
+      document.getElementById('editSheet').value = rec.sheet || state.currentSheet || state.defaultSheet;
+      document.getElementById('editRowNumber').value = rec.rowNumber;
+      document.getElementById('editGroupStart').value = String(Boolean(rec.groupStart));
+      document.getElementById('editDate').value = rec.date || '';
+      document.getElementById('editHospital').value = rec.hospital || '';
+      document.getElementById('editSymptom').value = rec.symptom || '';
+      document.getElementById('editDate').disabled = !rec.groupStart;
+      document.getElementById('editHospital').disabled = !rec.groupStart;
+      document.getElementById('editName').value = rec.medicineName || '';
+      document.getElementById('editMg').value = rec.mg || '';
+      document.getElementById('editPerDose').value = rec.perDose || '';
+      document.getElementById('editPerDay').value = rec.perDay || '';
+      document.getElementById('editDays').value = rec.days || '';
+      document.getElementById('editNote').value = rec.note || '';
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function isWithinPeriod(dateStr, period) {
+      if (period === 'all' || !dateStr) return true;
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return true;
+      const diffDays = (new Date() - d) / (1000 * 60 * 60 * 24);
+      if (period === '30d') return diffDays <= 30;
+      if (period === '90d') return diffDays <= 90;
+      if (period === '365d') return diffDays <= 365;
+      return true;
+    }
+
+    function formatUsageSummary(rec) {
+      const parts = [];
+      if (rec.mg) parts.push(`${rec.mg}mg`.replace(/mgmg$/i, 'mg').replace(/(g|μg)mg$/i, '$1'));
+      if (rec.perDose) parts.push(`${rec.perDose}錠/回`);
+      if (rec.perDay) parts.push(`${rec.perDay}/d`);
+      return parts.join(' ・ ');
+    }
+
+    function renderHistory() {
+      const q = document.getElementById('searchQuery').value.trim().toLowerCase();
+      const hosp = document.getElementById('filterHospital').value;
+      const period = document.getElementById('filterPeriod').value;
+      const sortOrder = document.getElementById('sortOrder').value || 'date_desc';
+
+      const filtered = state.records.filter(r => {
+        if (!isWithinPeriod(r.date, period)) return false;
+        if (hosp && r.hospital !== hosp) return false;
+        if (q) {
+          const hay = [r.sheet, r.yymmdd, r.date, r.hospital, r.symptom, r.medicineName, r.note]
+            .join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortOrder === 'date_asc') {
+          return String(a.date || '').localeCompare(String(b.date || '')) || (a.rowNumber - b.rowNumber);
+        }
+        if (sortOrder === 'name_asc') {
+          return String(a.sheet || '').localeCompare(String(b.sheet || ''), 'ja')
+            || String(b.date || '').localeCompare(String(a.date || ''))
+            || (b.rowNumber - a.rowNumber);
+        }
+        return String(b.date || '').localeCompare(String(a.date || '')) || (b.rowNumber - a.rowNumber);
+      });
+
+      const summary = document.getElementById('historySummary');
+      const tbody = document.getElementById('medTableBody');
+      const cards = document.getElementById('medCards');
+      tbody.innerHTML = '';
+      cards.innerHTML = '';
+
+      if (filtered.length === 0) {
+        summary.innerHTML = '';
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:24px;">該当するお薬の記録がありません</td></tr>';
+        cards.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">該当するお薬の記録がありません</div>';
+        return;
+      }
+
+      const sheetLabel = (state.currentSheet && state.currentSheet !== '__all__') ? `（${state.currentSheet}）` : '（すべての名前）';
+      summary.innerHTML = `<span>${filtered.length}品目を表示${escapeHtml(sheetLabel)}</span>`;
+
+      filtered.forEach(r => {
+        const sheetName = r.sheet || state.currentSheet || '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${escapeHtml(r.yymmdd || r.date || '—')}</td>
+          <td>${sheetName ? `<span class="badge">${escapeHtml(sheetName)}</span>` : '—'}</td>
+          <td>${escapeHtml(r.hospital || '—')}</td>
+          <td>${r.symptom ? `<span class="badge">${escapeHtml(r.symptom)}</span>` : '—'}</td>
+          <td style="font-weight:600;">${escapeHtml(r.medicineName)}</td>
+          <td class="num-col">${escapeHtml(r.mg || '')}</td>
+          <td class="num-col">${escapeHtml(r.perDose || '')}</td>
+          <td class="num-col">${escapeHtml(r.perDay || '')}</td>
+          <td class="num-col">${escapeHtml(r.days || '')}</td>
+          <td>${escapeHtml(r.note || '')}</td>
+          <td style="text-align:right;"><button class="btn btn-secondary btn-icon">編集</button></td>
+        `;
+        tr.querySelector('button').addEventListener('click', () => openEditModal(r));
+        tbody.appendChild(tr);
+
+        const usage = formatUsageSummary(r);
+        const card = document.createElement('div');
+        card.className = 'tx-card';
+        card.innerHTML = `
+          <div class="tx-card-left">
+            <div class="tx-card-title">${escapeHtml(r.medicineName)}</div>
+            <div class="tx-card-meta">
+              <span>${escapeHtml(r.yymmdd || r.date || '')}</span>
+              ${sheetName ? `<span class="badge">${escapeHtml(sheetName)}</span>` : ''}
+              <span>${escapeHtml(r.hospital || '')}</span>
+              ${r.symptom ? `<span class="badge">${escapeHtml(r.symptom)}</span>` : ''}
+            </div>
+            ${usage ? `<div class="tx-card-sub">${escapeHtml(usage)}</div>` : ''}
+            ${r.note ? `<div class="tx-card-sub">${escapeHtml(r.note)}</div>` : ''}
+          </div>
+          <div class="tx-card-side">${r.days ? `${escapeHtml(r.days)}日分` : ''}</div>
+        `;
+        card.addEventListener('click', () => openEditModal(r));
+        cards.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
