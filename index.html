@@ -937,8 +937,8 @@
                   <input type="text" id="manualHospital" placeholder="例: 〇〇クリニック" />
                 </div>
                 <div>
-                  <label for="manualSymptom">症状・診断名</label>
-                  <input type="text" id="manualSymptom" placeholder="例: 鼻炎" />
+                  <label for="manualSymptom">症状</label>
+                  <input type="text" id="manualSymptom" placeholder="例: 湿疹・にきび（診療科名は不要）" />
                 </div>
               </div>
               <div>
@@ -1106,7 +1106,7 @@
           </div>
         </div>
         <div>
-          <label for="editSymptom">症状・診断名</label>
+          <label for="editSymptom">症状</label>
           <input type="text" id="editSymptom" />
         </div>
         <div>
@@ -2025,8 +2025,8 @@
             <input type="text" class="rg-hospital" value="${escapeHtml(group.hospital || '')}" placeholder="例: 〇〇クリニック" />
           </div>
           <div>
-            <label>症状・診断名</label>
-            <input type="text" class="rg-symptom" value="${escapeHtml(group.symptom || '')}" placeholder="例: 鼻炎、副鼻腔炎" />
+            <label>症状</label>
+            <input type="text" class="rg-symptom" value="${escapeHtml(group.symptom || '')}" placeholder="例: 湿疹・にきび（診療科名は不要）" />
           </div>
         `;
         metaGrid.querySelector('.rg-sheet').addEventListener('change', e => group.sheet = e.target.value);
