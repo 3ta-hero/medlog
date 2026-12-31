@@ -488,12 +488,35 @@
       }
     }
 
-    .med-block {
+    .rx-block {
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
       background: var(--bg);
+    }
+
+    .rx-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .med-block {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface);
+    }
+
+    .med-block:last-child {
+      margin-bottom: 0;
     }
 
     .med-block-header {
@@ -637,6 +660,17 @@
       font-weight: 700;
       font-size: 15px;
       line-height: 1.35;
+      white-space: pre-line;
+    }
+
+    .med-name-cell {
+      font-weight: 600;
+      white-space: pre-line;
+    }
+
+    textarea.med-name-input {
+      min-height: 44px;
+      line-height: 1.45;
     }
 
     .tx-card-meta {
@@ -867,34 +901,15 @@
             <div id="reviewCard" class="card hidden" style="margin-top:16px;">
               <div class="card-title">
                 <span id="reviewTitle">解析結果の確認・修正</span>
-                <button type="button" class="btn btn-secondary btn-icon" id="addReviewMedBtn">+ お薬を追加</button>
+                <button type="button" class="btn btn-secondary btn-icon" id="addReviewGroupBtn">+ 処方を追加</button>
               </div>
 
-              <div class="meta-grid-4" style="margin-bottom:12px;">
-                <div>
-                  <label for="pvSheet">保存先シート</label>
-                  <select id="pvSheet"></select>
-                </div>
-                <div>
-                  <label for="pvDate">年月日</label>
-                  <input type="date" id="pvDate" />
-                </div>
-                <div>
-                  <label for="pvHospital">医療機関</label>
-                  <input type="text" id="pvHospital" placeholder="例: 〇〇クリニック" />
-                </div>
-                <div>
-                  <label for="pvSymptom">症状・診断名</label>
-                  <input type="text" id="pvSymptom" placeholder="例: 鼻炎、副鼻腔炎" />
-                </div>
-              </div>
-
-              <div id="reviewMedsContainer"></div>
+              <div id="reviewGroupsContainer"></div>
 
               <div class="review-footer">
                 <div>
-                  <span style="font-size:12px;color:var(--text-muted);display:block;">登録品目数（シート末尾へ追記）</span>
-                  <span class="count-display" id="reviewCount">0品目</span>
+                  <span style="font-size:12px;color:var(--text-muted);display:block;">登録合計（各シート末尾へ追記）</span>
+                  <span class="count-display" id="reviewCount">0件 / 0品目</span>
                 </div>
                 <div style="display:flex;gap:10px;">
                   <button type="button" class="btn btn-secondary" id="cancelReviewBtn">クリア</button>
@@ -927,8 +942,8 @@
                 </div>
               </div>
               <div>
-                <label for="manualName">薬品名</label>
-                <input type="text" id="manualName" placeholder="例: ロキソニン錠" required />
+                <label for="manualName">薬品名（混合薬は改行して入力）</label>
+                <textarea id="manualName" class="med-name-input" rows="2" placeholder="例: ロコイド軟膏0.1%&#10;プロペト" required></textarea>
               </div>
               <div class="meta-grid-4">
                 <div>
@@ -1088,8 +1103,8 @@
           <input type="text" id="editSymptom" />
         </div>
         <div>
-          <label for="editName">薬品名</label>
-          <input type="text" id="editName" required />
+          <label for="editName">薬品名（混合薬は改行して入力）</label>
+          <textarea id="editName" class="med-name-input" rows="2" required></textarea>
         </div>
         <div class="meta-grid-4">
           <div>
@@ -1139,7 +1154,7 @@
       sheets: [],
       records: [],
       queuedImages: [],
-      reviewMeds: []
+      reviewGroups: []
     };
 
     const toastEl = document.getElementById('toast');
@@ -1256,13 +1271,6 @@
       const defaultPick = (state.currentSheet && state.currentSheet !== '__all__' && list.includes(state.currentSheet))
         ? state.currentSheet
         : (state.defaultSheet || list[0] || '');
-
-      const pvSheet = document.getElementById('pvSheet');
-      if (pvSheet) {
-        pvSheet.innerHTML = list.map(name =>
-          `<option value="${escapeHtml(name)}" ${name === defaultPick ? 'selected' : ''}>${escapeHtml(name)}</option>`
-        ).join('');
-      }
 
       const manualSheet = document.getElementById('manualSheet');
       if (manualSheet) {
@@ -1425,40 +1433,47 @@
 
       document.getElementById('analyzeBatchBtn').addEventListener('click', analyzeQueuedImages);
 
-      document.getElementById('addReviewMedBtn').addEventListener('click', () => {
-        state.reviewMeds.push(createEmptyMed());
-        renderReviewMeds();
+      document.getElementById('addReviewGroupBtn').addEventListener('click', () => {
+        state.reviewGroups.push(createEmptyGroup());
+        renderReviewGroups();
       });
 
       document.getElementById('cancelReviewBtn').addEventListener('click', () => {
-        state.reviewMeds = [];
+        state.reviewGroups = [];
         document.getElementById('reviewCard').classList.add('hidden');
       });
 
       document.getElementById('saveReviewBtn').addEventListener('click', async () => {
-        const valid = state.reviewMeds.filter(m => (m.medicineName || '').trim() !== '');
-        if (valid.length === 0) {
+        const validGroups = state.reviewGroups
+          .map(g => ({
+            sheet: g.sheet || getDefaultSheetPick(),
+            date: g.date,
+            hospital: (g.hospital || '').trim(),
+            symptom: (g.symptom || '').trim(),
+            medicines: (g.medicines || []).filter(m => (m.medicineName || '').trim() !== '')
+          }))
+          .filter(g => g.medicines.length > 0);
+
+        if (validGroups.length === 0) {
           showToast('薬品名を1件以上入力してください', 'error');
           return;
         }
         const btn = document.getElementById('saveReviewBtn');
         btn.disabled = true;
         try {
-          const targetSheet = (document.getElementById('pvSheet')?.value || state.currentSheet || '').trim();
           const res = await apiPost({
             action: 'save',
-            sheet: targetSheet || undefined,
-            date: document.getElementById('pvDate').value,
-            hospital: document.getElementById('pvHospital').value.trim(),
-            symptom: document.getElementById('pvSymptom').value.trim(),
-            medicines: valid
+            prescriptions: validGroups
           });
           if (res.sheet) {
             state.currentSheet = res.sheet;
             localStorage.setItem(LS_SHEET, state.currentSheet);
           }
-          showToast(`${res.savedCount}品目をシート「${res.sheet}」に追記しました`, 'success');
-          state.reviewMeds = [];
+          const sheetMsg = Array.isArray(res.sheetsTouched) && res.sheetsTouched.length > 1
+            ? `${res.sheetsTouched.length}シート`
+            : `「${res.sheetsTouched ? res.sheetsTouched[0] : res.sheet}」`;
+          showToast(`${res.groupCount}件（計${res.savedCount}品目）を${sheetMsg}に追記しました`, 'success');
+          state.reviewGroups = [];
           state.queuedImages = [];
           renderQueue();
           document.getElementById('reviewCard').classList.add('hidden');
@@ -1472,6 +1487,14 @@
       });
     }
 
+    function getDefaultSheetPick() {
+      const list = state.sheets.length > 0 ? state.sheets : (state.defaultSheet ? [state.defaultSheet] : []);
+      if (state.currentSheet && state.currentSheet !== '__all__' && list.includes(state.currentSheet)) {
+        return state.currentSheet;
+      }
+      return state.defaultSheet || list[0] || '';
+    }
+
     function createEmptyMed() {
       return {
         medicineName: '',
@@ -1480,6 +1503,16 @@
         perDay: '',
         days: '',
         note: ''
+      };
+    }
+
+    function createEmptyGroup() {
+      return {
+        sheet: getDefaultSheetPick(),
+        date: new Date().toISOString().slice(0, 10),
+        hospital: '',
+        symptom: '',
+        medicines: [createEmptyMed()]
       };
     }
 
@@ -1530,26 +1563,362 @@
             data: img.base64
           }))
         });
-        const r = res.result || {};
-        const pvSheet = document.getElementById('pvSheet');
-        if (pvSheet) {
-          if (state.autoSheet && r.targetSheet && state.sheets.includes(r.targetSheet)) {
-            pvSheet.value = r.targetSheet;
-          } else if (state.currentSheet) {
-            pvSheet.value = state.currentSheet;
+        const rawList = Array.isArray(res.prescriptions) && res.prescriptions.length > 0
+          ? res.prescriptions
+          : (res.result ? [res.result] : []);
+        const fallbackSheet = getDefaultSheetPick();
+        const fallbackDate = new Date().toISOString().slice(0, 10);
+
+        const mapped = rawList
+          .map(g => ({
+            sheet: (state.autoSheet && g.targetSheet && state.sheets.includes(g.targetSheet))
+              ? g.targetSheet
+              : fallbackSheet,
+            date: g.date || fallbackDate,
+            hospital: g.hospital || '',
+            symptom: g.symptom || '',
+            medicines: Array.isArray(g.medicines)
+              ? g.medicines.filter(m => (m && String(m.medicineName || '').trim()) !== '')
+              : []
+          }))
+          .filter(g => g.medicines.length > 0);
+
+        if (mapped.length === 0) {
+          showToast(`解析結果が空でした（返却キー: ${Object.keys(res).join(', ')}）`, 'error');
+          return;
+        }
+
+        state.reviewGroups = mapped;
+        renderReviewGroups();
+        document.getElementById('reviewCard').classList.remove('hidden');
+        const totalMeds = state.reviewGroups.reduce((acc, g) => acc + g.medicines.length, 0);
+        showToast(`${state.reviewGroups.length}件の処方（計${totalMeds}品目）を解析しました`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderSheetSelector() {
+      const list = state.sheets.length > 0 ? state.sheets : (state.defaultSheet ? [state.defaultSheet] : []);
+      const defaultPick = (state.currentSheet && state.currentSheet !== '__all__' && list.includes(state.currentSheet))
+        ? state.currentSheet
+        : (state.defaultSheet || list[0] || '');
+
+      const manualSheet = document.getElementById('manualSheet');
+      if (manualSheet) {
+        const prev = manualSheet.value;
+        manualSheet.innerHTML = list.map(name =>
+          `<option value="${escapeHtml(name)}" ${name === (list.includes(prev) ? prev : defaultPick) ? 'selected' : ''}>${escapeHtml(name)}</option>`
+        ).join('');
+      }
+
+      const filterSheet = document.getElementById('filterSheet');
+      if (filterSheet) {
+        filterSheet.innerHTML =
+          '<option value="__all__">すべての名前</option>' +
+          list.map(name => `<option value="${escapeHtml(name)}" ${name === state.currentSheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+        filterSheet.value = (state.currentSheet === '__all__' || list.includes(state.currentSheet)) ? state.currentSheet : '__all__';
+      }
+
+      if (list.length <= 1) {
+        sheetSelector.classList.add('hidden');
+        return;
+      }
+      sheetSelector.classList.remove('hidden');
+      sheetSelector.innerHTML =
+        '<option value="__all__">すべて</option>' +
+        list.map(name => `<option value="${escapeHtml(name)}" ${name === state.currentSheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+      sheetSelector.value = (state.currentSheet === '__all__' || list.includes(state.currentSheet)) ? state.currentSheet : '__all__';
+    }
+
+    function renderHospitalFilter() {
+      const sel = document.getElementById('filterHospital');
+      const prev = sel.value;
+      const hospitals = [...new Set(state.records.map(r => r.hospital).filter(Boolean))];
+      sel.innerHTML = '<option value="">すべての医療機関</option>' +
+        hospitals.map(h => `<option value="${escapeHtml(h)}" ${h === prev ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('');
+    }
+
+    /* Navigation */
+    function switchView(viewName) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + viewName).classList.add('active');
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === viewName);
+      });
+    }
+
+    function bindNavigation() {
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      document.querySelectorAll('[data-scan-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-scan-tab]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.dataset.scanTab;
+          document.getElementById('panel-ai').classList.toggle('hidden', target !== 'ai');
+          document.getElementById('panel-manual').classList.toggle('hidden', target !== 'manual');
+        });
+      });
+
+      sheetSelector.addEventListener('change', () => {
+        state.currentSheet = sheetSelector.value;
+        localStorage.setItem(LS_SHEET, state.currentSheet);
+        if (state.gasUrl) loadData();
+      });
+    }
+
+    /* Settings */
+    function bindSettings() {
+      const modal = document.getElementById('settingsModal');
+      const open = () => {
+        document.getElementById('cfgGasUrl').value = state.gasUrl;
+        document.getElementById('cfgPasscode').value = state.passcode;
+        document.getElementById('cfgAutoSheet').checked = state.autoSheet;
+        modal.classList.add('open');
+      };
+      document.getElementById('openSettingsDesktop').addEventListener('click', open);
+      document.getElementById('openSettingsMobile').addEventListener('click', open);
+      document.getElementById('bannerSettingsBtn').addEventListener('click', open);
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => modal.classList.remove('open'));
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.gasUrl = document.getElementById('cfgGasUrl').value.trim();
+        state.passcode = document.getElementById('cfgPasscode').value;
+        state.autoSheet = document.getElementById('cfgAutoSheet').checked;
+        localStorage.setItem(LS_URL, state.gasUrl);
+        localStorage.setItem(LS_PASS, state.passcode);
+        localStorage.setItem(LS_AUTO_SHEET, String(state.autoSheet));
+        modal.classList.remove('open');
+        checkConfigBanner();
+        if (state.gasUrl) {
+          showToast('設定を保存しました', 'success');
+          loadData();
+        }
+      });
+
+      document.getElementById('addSheetBtn').addEventListener('click', async () => {
+        const input = document.getElementById('newSheetName');
+        const name = input.value.trim();
+        if (!name) return showToast('名前を入力してください', 'error');
+        const btn = document.getElementById('addSheetBtn');
+        btn.disabled = true;
+        try {
+          const res = await apiPost({ action: 'createSheet', sheetName: name });
+          state.sheets = res.sheets || state.sheets;
+          state.currentSheet = res.sheet || name;
+          localStorage.setItem(LS_SHEET, state.currentSheet);
+          input.value = '';
+          renderSheetSelector();
+          showToast(`「${name}」を追加しました`, 'success');
+          await loadData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    /* Scan / Image Compression & AI Analysis */
+    function bindScan() {
+      const dropzone = document.getElementById('dropzone');
+      const cameraInput = document.getElementById('cameraInput');
+      const fileInput = document.getElementById('fileInput');
+
+      const onFiles = async (fileList) => {
+        const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+        for (const file of files) {
+          try {
+            const compressed = await compressImage(file, 1600, 0.8);
+            state.queuedImages.push(compressed);
+          } catch (err) {
+            showToast(err.message, 'error');
           }
         }
-        document.getElementById('pvDate').value = r.date || new Date().toISOString().slice(0, 10);
-        document.getElementById('pvHospital').value = r.hospital || '';
-        document.getElementById('pvSymptom').value = r.symptom || '';
+        cameraInput.value = '';
+        fileInput.value = '';
+        renderQueue();
+      };
 
-        state.reviewMeds = (Array.isArray(r.medicines) && r.medicines.length > 0)
-          ? r.medicines
-          : [createEmptyMed()];
-        renderReviewMeds();
+      cameraInput.addEventListener('change', e => onFiles(e.target.files));
+      fileInput.addEventListener('change', e => onFiles(e.target.files));
+
+      dropzone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        onFiles(e.dataTransfer.files);
+      });
+
+      document.getElementById('clearQueueBtn').addEventListener('click', () => {
+        state.queuedImages = [];
+        renderQueue();
+      });
+
+      document.getElementById('analyzeBatchBtn').addEventListener('click', analyzeQueuedImages);
+
+      document.getElementById('addReviewGroupBtn').addEventListener('click', () => {
+        state.reviewGroups.push(createEmptyGroup());
+        renderReviewGroups();
+      });
+
+      document.getElementById('cancelReviewBtn').addEventListener('click', () => {
+        state.reviewGroups = [];
+        document.getElementById('reviewCard').classList.add('hidden');
+      });
+
+      document.getElementById('saveReviewBtn').addEventListener('click', async () => {
+        const validGroups = state.reviewGroups
+          .map(g => ({
+            sheet: g.sheet || getDefaultSheetPick(),
+            date: g.date,
+            hospital: (g.hospital || '').trim(),
+            symptom: (g.symptom || '').trim(),
+            medicines: (g.medicines || []).filter(m => (m.medicineName || '').trim() !== '')
+          }))
+          .filter(g => g.medicines.length > 0);
+
+        if (validGroups.length === 0) {
+          showToast('薬品名を1件以上入力してください', 'error');
+          return;
+        }
+        const btn = document.getElementById('saveReviewBtn');
+        btn.disabled = true;
+        try {
+          const res = await apiPost({
+            action: 'save',
+            prescriptions: validGroups
+          });
+          if (res.sheet) {
+            state.currentSheet = res.sheet;
+            localStorage.setItem(LS_SHEET, state.currentSheet);
+          }
+          const sheetMsg = Array.isArray(res.sheetsTouched) && res.sheetsTouched.length > 1
+            ? `${res.sheetsTouched.length}シート`
+            : `「${res.sheetsTouched ? res.sheetsTouched[0] : res.sheet}」`;
+          showToast(`${res.groupCount}件（計${res.savedCount}品目）を${sheetMsg}に追記しました`, 'success');
+          state.reviewGroups = [];
+          state.queuedImages = [];
+          renderQueue();
+          document.getElementById('reviewCard').classList.add('hidden');
+          await loadData();
+          switchView('history');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function getDefaultSheetPick() {
+      const list = state.sheets.length > 0 ? state.sheets : (state.defaultSheet ? [state.defaultSheet] : []);
+      if (state.currentSheet && state.currentSheet !== '__all__' && list.includes(state.currentSheet)) {
+        return state.currentSheet;
+      }
+      return state.defaultSheet || list[0] || '';
+    }
+
+    function createEmptyMed() {
+      return {
+        medicineName: '',
+        mg: '',
+        perDose: '',
+        perDay: '',
+        days: '',
+        note: ''
+      };
+    }
+
+    function createEmptyGroup() {
+      return {
+        sheet: getDefaultSheetPick(),
+        date: new Date().toISOString().slice(0, 10),
+        hospital: '',
+        symptom: '',
+        medicines: [createEmptyMed()]
+      };
+    }
+
+    function renderQueue() {
+      const wrap = document.getElementById('queueWrap');
+      const grid = document.getElementById('queueGrid');
+      const countLabel = document.getElementById('queueCountLabel');
+      const analyzeBtn = document.getElementById('analyzeBatchBtn');
+
+      if (state.queuedImages.length === 0) {
+        wrap.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      countLabel.textContent = `待機中の画像: ${state.queuedImages.length}枚`;
+      analyzeBtn.textContent = `${state.queuedImages.length}枚をまとめてAI解析する（API 1回）`;
+      grid.innerHTML = '';
+
+      state.queuedImages.forEach((img, idx) => {
+        const item = document.createElement('div');
+        item.className = 'queue-item';
+        item.innerHTML = `
+          <img src="${img.dataUrl}" alt="待機画像 ${idx + 1}" />
+          <button type="button" class="queue-remove" title="削除">×</button>
+        `;
+        item.querySelector('.queue-remove').addEventListener('click', () => {
+          state.queuedImages.splice(idx, 1);
+          renderQueue();
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    async function analyzeQueuedImages() {
+      if (state.queuedImages.length === 0) return;
+      const analyzingBox = document.getElementById('analyzingBox');
+      const btn = document.getElementById('analyzeBatchBtn');
+      analyzingBox.classList.remove('hidden');
+      btn.disabled = true;
+
+      try {
+        const res = await apiPost({
+          action: 'analyze',
+          images: state.queuedImages.map(img => ({
+            mimeType: img.mimeType,
+            data: img.base64
+          }))
+        });
+        const rawList = Array.isArray(res.prescriptions) && res.prescriptions.length > 0
+          ? res.prescriptions
+          : (res.result ? [res.result] : []);
+        const fallbackSheet = getDefaultSheetPick();
+        const fallbackDate = new Date().toISOString().slice(0, 10);
+
+        state.reviewGroups = rawList.length > 0
+          ? rawList.map(g => ({
+              sheet: (state.autoSheet && g.targetSheet && state.sheets.includes(g.targetSheet))
+                ? g.targetSheet
+                : fallbackSheet,
+              date: g.date || fallbackDate,
+              hospital: g.hospital || '',
+              symptom: g.symptom || '',
+              medicines: (Array.isArray(g.medicines) && g.medicines.length > 0)
+                ? g.medicines
+                : [createEmptyMed()]
+            }))
+          : [createEmptyGroup()];
+
+        renderReviewGroups();
         document.getElementById('reviewCard').classList.remove('hidden');
-        const autoMsg = (state.autoSheet && r.targetSheet) ? `（保存先: ${r.targetSheet}）` : '';
-        showToast(`${state.reviewMeds.length}品目を解析しました${autoMsg}`, 'success');
+        const totalMeds = state.reviewGroups.reduce((acc, g) => acc + g.medicines.length, 0);
+        showToast(`${state.reviewGroups.length}件の処方（計${totalMeds}品目）を解析しました`, 'success');
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
@@ -1594,66 +1963,125 @@
       });
     }
 
-    function renderReviewMeds() {
-      const container = document.getElementById('reviewMedsContainer');
+    function renderReviewGroups() {
+      const container = document.getElementById('reviewGroupsContainer');
       container.innerHTML = '';
-      document.getElementById('reviewCount').textContent = `${state.reviewMeds.length}品目`;
 
-      state.reviewMeds.forEach((med, idx) => {
-        const block = document.createElement('div');
-        block.className = 'med-block';
+      const sheetList = state.sheets.length > 0 ? state.sheets : (state.defaultSheet ? [state.defaultSheet] : []);
+      const totalMeds = state.reviewGroups.reduce((acc, g) => acc + (g.medicines ? g.medicines.length : 0), 0);
+      document.getElementById('reviewTitle').textContent = `解析結果の確認・修正（${state.reviewGroups.length}件の処方）`;
+      document.getElementById('reviewCount').textContent = `${state.reviewGroups.length}件 / ${totalMeds}品目`;
 
-        const header = document.createElement('div');
-        header.className = 'med-block-header';
-        header.innerHTML = `
-          <span>お薬 #${idx + 1}</span>
-          <button type="button" class="btn btn-danger btn-icon">削除</button>
+      state.reviewGroups.forEach((group, gIdx) => {
+        const rxBlock = document.createElement('div');
+        rxBlock.className = 'rx-block';
+
+        const rxHeader = document.createElement('div');
+        rxHeader.className = 'rx-block-header';
+        rxHeader.innerHTML = `
+          <span>処方 #${gIdx + 1}（${(group.medicines || []).length}品目）</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-icon add-med-btn">+ お薬を追加</button>
+            <button type="button" class="btn btn-danger btn-icon remove-group-btn">この処方を除外</button>
+          </div>
         `;
-        header.querySelector('button').addEventListener('click', () => {
-          state.reviewMeds.splice(idx, 1);
-          renderReviewMeds();
+        rxHeader.querySelector('.add-med-btn').addEventListener('click', () => {
+          group.medicines.push(createEmptyMed());
+          renderReviewGroups();
+        });
+        rxHeader.querySelector('.remove-group-btn').addEventListener('click', () => {
+          state.reviewGroups.splice(gIdx, 1);
+          renderReviewGroups();
         });
 
-        const fields = document.createElement('div');
-        fields.className = 'form-stack';
-        fields.innerHTML = `
+        const metaGrid = document.createElement('div');
+        metaGrid.className = 'meta-grid-4';
+        metaGrid.style.marginBottom = '12px';
+        metaGrid.innerHTML = `
           <div>
-            <label>薬品名</label>
-            <input type="text" class="rm-name" value="${escapeHtml(med.medicineName)}" placeholder="例: ロキソニン錠" />
-          </div>
-          <div class="meta-grid-4">
-            <div>
-              <label>mg</label>
-              <input type="text" class="rm-mg" value="${escapeHtml(med.mg)}" placeholder="60" />
-            </div>
-            <div>
-              <label>錠/回</label>
-              <input type="text" class="rm-dose" value="${escapeHtml(med.perDose)}" placeholder="1" />
-            </div>
-            <div>
-              <label>/d</label>
-              <input type="text" class="rm-day" value="${escapeHtml(med.perDay)}" placeholder="3" />
-            </div>
-            <div>
-              <label>日分</label>
-              <input type="text" class="rm-days" value="${escapeHtml(med.days)}" placeholder="7" />
-            </div>
+            <label>名前（保存先）</label>
+            <select class="rg-sheet">
+              ${sheetList.map(name => `<option value="${escapeHtml(name)}" ${name === group.sheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
+            </select>
           </div>
           <div>
-            <label>備考</label>
-            <input type="text" class="rm-note" value="${escapeHtml(med.note)}" placeholder="例: 痛み止め・食後" />
+            <label>年月日</label>
+            <input type="date" class="rg-date" value="${escapeHtml(group.date || '')}" />
+          </div>
+          <div>
+            <label>医療機関</label>
+            <input type="text" class="rg-hospital" value="${escapeHtml(group.hospital || '')}" placeholder="例: 〇〇クリニック" />
+          </div>
+          <div>
+            <label>症状・診断名</label>
+            <input type="text" class="rg-symptom" value="${escapeHtml(group.symptom || '')}" placeholder="例: 鼻炎、副鼻腔炎" />
           </div>
         `;
+        metaGrid.querySelector('.rg-sheet').addEventListener('change', e => group.sheet = e.target.value);
+        metaGrid.querySelector('.rg-date').addEventListener('input', e => group.date = e.target.value);
+        metaGrid.querySelector('.rg-hospital').addEventListener('input', e => group.hospital = e.target.value);
+        metaGrid.querySelector('.rg-symptom').addEventListener('input', e => group.symptom = e.target.value);
 
-        fields.querySelector('.rm-name').addEventListener('input', e => med.medicineName = e.target.value);
-        fields.querySelector('.rm-mg').addEventListener('input', e => med.mg = e.target.value);
-        fields.querySelector('.rm-dose').addEventListener('input', e => med.perDose = e.target.value);
-        fields.querySelector('.rm-day').addEventListener('input', e => med.perDay = e.target.value);
-        fields.querySelector('.rm-days').addEventListener('input', e => med.days = e.target.value);
-        fields.querySelector('.rm-note').addEventListener('input', e => med.note = e.target.value);
+        const medsWrap = document.createElement('div');
+        (group.medicines || []).forEach((med, mIdx) => {
+          const block = document.createElement('div');
+          block.className = 'med-block';
 
-        block.append(header, fields);
-        container.appendChild(block);
+          const header = document.createElement('div');
+          header.className = 'med-block-header';
+          header.innerHTML = `
+            <span>お薬 #${mIdx + 1}</span>
+            <button type="button" class="btn btn-danger btn-icon">削除</button>
+          `;
+          header.querySelector('button').addEventListener('click', () => {
+            group.medicines.splice(mIdx, 1);
+            renderReviewGroups();
+          });
+
+          const fields = document.createElement('div');
+          fields.className = 'form-stack';
+          fields.innerHTML = `
+            <div>
+              <label>薬品名（混合薬は改行して入力）</label>
+              <textarea class="rm-name med-name-input" rows="2" placeholder="例: ロコイド軟膏0.1%&#10;プロペト">${escapeHtml(med.medicineName)}</textarea>
+            </div>
+            <div class="meta-grid-4">
+              <div>
+                <label>mg</label>
+                <input type="text" class="rm-mg" value="${escapeHtml(med.mg)}" placeholder="60" />
+              </div>
+              <div>
+                <label>錠/回</label>
+                <input type="text" class="rm-dose" value="${escapeHtml(med.perDose)}" placeholder="1" />
+              </div>
+              <div>
+                <label>/d</label>
+                <input type="text" class="rm-day" value="${escapeHtml(med.perDay)}" placeholder="3" />
+              </div>
+              <div>
+                <label>日分</label>
+                <input type="text" class="rm-days" value="${escapeHtml(med.days)}" placeholder="7" />
+              </div>
+            </div>
+            <div>
+              <label>備考（塗り方・点鼻/点眼・GE元の薬名など）</label>
+              <input type="text" class="rm-note" value="${escapeHtml(med.note)}" placeholder="例: ムコダインのジェネリック / 点鼻薬 / 患部に薄く塗布" />
+            </div>
+          `;
+
+          fields.querySelector('.rm-name').addEventListener('input', e => med.medicineName = e.target.value);
+          fields.querySelector('.rm-mg').addEventListener('input', e => med.mg = e.target.value);
+          fields.querySelector('.rm-dose').addEventListener('input', e => med.perDose = e.target.value);
+          fields.querySelector('.rm-day').addEventListener('input', e => med.perDay = e.target.value);
+          fields.querySelector('.rm-days').addEventListener('input', e => med.days = e.target.value);
+          fields.querySelector('.rm-note').addEventListener('input', e => med.note = e.target.value);
+
+          block.append(header, fields);
+          medsWrap.appendChild(block);
+        });
+
+        rxBlock.append(rxHeader, metaGrid, medsWrap);
+        container.appendChild(rxBlock);
       });
     }
 
@@ -1855,7 +2283,7 @@
           <td>${sheetName ? `<span class="badge">${escapeHtml(sheetName)}</span>` : '—'}</td>
           <td>${escapeHtml(r.hospital || '—')}</td>
           <td>${r.symptom ? `<span class="badge">${escapeHtml(r.symptom)}</span>` : '—'}</td>
-          <td style="font-weight:600;">${escapeHtml(r.medicineName)}</td>
+          <td class="med-name-cell">${escapeHtml(r.medicineName)}</td>
           <td class="num-col">${escapeHtml(r.mg || '')}</td>
           <td class="num-col">${escapeHtml(r.perDose || '')}</td>
           <td class="num-col">${escapeHtml(r.perDay || '')}</td>
