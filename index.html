@@ -963,9 +963,15 @@
                   <input type="text" id="manualDays" placeholder="例: 7" />
                 </div>
               </div>
-              <div>
-                <label for="manualNote">備考</label>
-                <input type="text" id="manualNote" placeholder="例: 食後、点眼薬 など" />
+              <div class="meta-grid-2">
+                <div>
+                  <label for="manualNote">備考</label>
+                  <input type="text" id="manualNote" placeholder="例: 朝と入浴後、点鼻薬 など" />
+                </div>
+                <div>
+                  <label for="manualGenericOrigin">ジェネリック元</label>
+                  <textarea id="manualGenericOrigin" class="med-name-input" rows="1" placeholder="例: ネリゾナ軟膏0.1%"></textarea>
+                </div>
               </div>
               <div style="display:flex;justify-content:flex-end;margin-top:8px;">
                 <button type="submit" class="btn btn-primary" id="saveManualBtn">お薬を登録する</button>
@@ -1018,6 +1024,7 @@
                   <th class="num-col">/d</th>
                   <th class="num-col">日分</th>
                   <th>備考</th>
+                  <th>ジェネリック元</th>
                   <th style="text-align:right;">操作</th>
                 </tr>
               </thead>
@@ -1127,6 +1134,10 @@
         <div>
           <label for="editNote">備考</label>
           <textarea id="editNote"></textarea>
+        </div>
+        <div>
+          <label for="editGenericOrigin">ジェネリック元</label>
+          <textarea id="editGenericOrigin" class="med-name-input" rows="2"></textarea>
         </div>
         <div class="modal-actions" style="justify-content:space-between;">
           <button type="button" class="btn btn-danger" id="deleteMedBtn">削除</button>
@@ -1502,7 +1513,8 @@
         perDose: '',
         perDay: '',
         days: '',
-        note: ''
+        note: '',
+        genericOrigin: ''
       };
     }
 
@@ -2063,9 +2075,15 @@
                 <input type="text" class="rm-days" value="${escapeHtml(med.days)}" placeholder="7" />
               </div>
             </div>
-            <div>
-              <label>備考（塗り方・点鼻/点眼・GE元の薬名など）</label>
-              <input type="text" class="rm-note" value="${escapeHtml(med.note)}" placeholder="例: ムコダインのジェネリック / 点鼻薬 / 患部に薄く塗布" />
+            <div class="meta-grid-2">
+              <div>
+                <label>備考（タイミング・形態・塗り方など）</label>
+                <input type="text" class="rm-note" value="${escapeHtml(med.note)}" placeholder="例: 朝と入浴後 / 点鼻薬 / 混合（各15g）" />
+              </div>
+              <div>
+                <label>ジェネリック元</label>
+                <textarea class="rm-origin med-name-input" rows="1" placeholder="例: ネリゾナ軟膏0.1%">${escapeHtml(med.genericOrigin || '')}</textarea>
+              </div>
             </div>
           `;
 
@@ -2075,6 +2093,7 @@
           fields.querySelector('.rm-day').addEventListener('input', e => med.perDay = e.target.value);
           fields.querySelector('.rm-days').addEventListener('input', e => med.days = e.target.value);
           fields.querySelector('.rm-note').addEventListener('input', e => med.note = e.target.value);
+          fields.querySelector('.rm-origin').addEventListener('input', e => med.genericOrigin = e.target.value);
 
           block.append(header, fields);
           medsWrap.appendChild(block);
@@ -2105,7 +2124,8 @@
               perDose: document.getElementById('manualPerDose').value.trim(),
               perDay: document.getElementById('manualPerDay').value.trim(),
               days: document.getElementById('manualDays').value.trim(),
-              note: document.getElementById('manualNote').value.trim()
+              note: document.getElementById('manualNote').value.trim(),
+              genericOrigin: document.getElementById('manualGenericOrigin').value.trim()
             }]
           });
           showToast('お薬を登録しました', 'success');
@@ -2115,6 +2135,7 @@
           document.getElementById('manualPerDay').value = '';
           document.getElementById('manualDays').value = '';
           document.getElementById('manualNote').value = '';
+          document.getElementById('manualGenericOrigin').value = '';
           await loadData();
           switchView('history');
         } catch (err) {
@@ -2157,7 +2178,8 @@
             perDose: document.getElementById('editPerDose').value.trim(),
             perDay: document.getElementById('editPerDay').value.trim(),
             days: document.getElementById('editDays').value.trim(),
-            note: document.getElementById('editNote').value.trim()
+            note: document.getElementById('editNote').value.trim(),
+            genericOrigin: document.getElementById('editGenericOrigin').value.trim()
           };
           if (isGroupStart) {
             payload.date = document.getElementById('editDate').value;
@@ -2208,6 +2230,7 @@
       document.getElementById('editPerDay').value = rec.perDay || '';
       document.getElementById('editDays').value = rec.days || '';
       document.getElementById('editNote').value = rec.note || '';
+      document.getElementById('editGenericOrigin').value = rec.genericOrigin || '';
       document.getElementById('editModal').classList.add('open');
     }
 
@@ -2240,7 +2263,7 @@
         if (!isWithinPeriod(r.date, period)) return false;
         if (hosp && r.hospital !== hosp) return false;
         if (q) {
-          const hay = [r.sheet, r.yymmdd, r.date, r.hospital, r.symptom, r.medicineName, r.note]
+          const hay = [r.sheet, r.yymmdd, r.date, r.hospital, r.symptom, r.medicineName, r.note, r.genericOrigin]
             .join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
@@ -2267,7 +2290,7 @@
 
       if (filtered.length === 0) {
         summary.innerHTML = '';
-        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:24px;">該当するお薬の記録がありません</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text-muted);padding:24px;">該当するお薬の記録がありません</td></tr>';
         cards.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">該当するお薬の記録がありません</div>';
         return;
       }
@@ -2289,6 +2312,7 @@
           <td class="num-col">${escapeHtml(r.perDay || '')}</td>
           <td class="num-col">${escapeHtml(r.days || '')}</td>
           <td>${escapeHtml(r.note || '')}</td>
+          <td style="white-space:pre-line;color:var(--text-muted);font-size:12.5px;">${escapeHtml(r.genericOrigin || '')}</td>
           <td style="text-align:right;"><button class="btn btn-secondary btn-icon">編集</button></td>
         `;
         tr.querySelector('button').addEventListener('click', () => openEditModal(r));
@@ -2308,6 +2332,7 @@
             </div>
             ${usage ? `<div class="tx-card-sub">${escapeHtml(usage)}</div>` : ''}
             ${r.note ? `<div class="tx-card-sub">${escapeHtml(r.note)}</div>` : ''}
+            ${r.genericOrigin ? `<div class="tx-card-sub" style="white-space:pre-line;">元: ${escapeHtml(r.genericOrigin)}</div>` : ''}
           </div>
           <div class="tx-card-side">${r.days ? `${escapeHtml(r.days)}日分` : ''}</div>
         `;
