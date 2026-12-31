@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medlog-v1';
+const CACHE_NAME = 'medlog-v2';
 const ASSETS = [
   './',
   './index.html',
